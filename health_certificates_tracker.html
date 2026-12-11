@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>برنامج متابعة الشهادات الصحية</title>
+  <title id="pageTitle">برنامج متابعة الشهادات الصحية</title>
   <style>
     :root {
       --primary: #1b4965;
@@ -137,6 +137,7 @@
       gap: 10px;
       flex-wrap: wrap;
       margin-top: 16px;
+      align-items: center;
     }
 
     button {
@@ -153,6 +154,8 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: #e6eef5; color: var(--text); }
     .btn-export { background: #0e7490; color: #fff; }
+    .btn-lang { background: rgba(255, 255, 255, 0.18); color: #fff; border: 1px solid rgba(255, 255, 255, 0.4); }
+    .btn-logout { background: #991b1b; color: #fff; }
     .btn-danger { background: #dc2626; color: #fff; padding: 6px 10px; font-size: 0.82rem; }
     .btn-edit { background: #2563eb; color: #fff; padding: 6px 10px; font-size: 0.82rem; }
 
@@ -197,156 +200,475 @@
     .badge-expired { background: var(--expired-bg); color: var(--expired-fg); }
     .badge-soon { background: var(--soon-bg); color: var(--soon-fg); }
     .badge-valid { background: var(--valid-bg); color: var(--valid-fg); }
+
+    .login-box {
+      max-width: 420px;
+      margin: 40px auto;
+    }
+
+    .error-msg {
+      color: var(--expired-fg);
+      background: var(--expired-bg);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .user-badge {
+      font-size: 0.88rem;
+      opacity: 0.95;
+      font-weight: 600;
+    }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div>
-        <h1>برنامج متابعة الشهادات الصحية</h1>
-        <p>واجهة إدخال سريعة مع حفظ تلقائي وحساب فوري للأيام المتبقية والتنبيهات</p>
+        <h1 id="appTitle">برنامج متابعة الشهادات الصحية</h1>
+        <p id="appSubtitle">واجهة إدخال سريعة مع حفظ تلقائي وحساب فوري للأيام المتبقية والتنبيهات</p>
       </div>
       <div class="actions" style="margin: 0;">
-        <button class="btn-export" onclick="exportCSV()">تصدير Excel (CSV)</button>
-        <button class="btn-secondary" onclick="loadSampleIfEmpty()">تحميل بيانات تجريبية</button>
+        <span class="user-badge hidden" id="userBadge"></span>
+        <button class="btn-lang" id="langBtn" onclick="toggleLang()">English</button>
+        <button class="btn-export hidden" id="exportBtn" onclick="exportCSV()">تصدير Excel (CSV)</button>
+        <button class="btn-secondary hidden" id="sampleBtn" onclick="loadSampleIfEmpty()">تحميل بيانات تجريبية</button>
+        <button class="btn-logout hidden" id="logoutBtn" onclick="handleLogout()">تسجيل الخروج</button>
       </div>
     </header>
 
-    <div class="mode-banner" id="modeBanner">جاري التحقق من الاتصال بقاعدة البيانات...</div>
-
-    <section class="stats">
-      <div class="stat-card">
-        <div class="label">إجمالي السجلات</div>
-        <div class="value" id="statTotal">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="label">ساري</div>
-        <div class="value" id="statValid" style="color: var(--valid-fg);">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="label">قريب الانتهاء (30 يوم أو أقل)</div>
-        <div class="value" id="statSoon" style="color: var(--soon-fg);">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="label">منتهي</div>
-        <div class="value" id="statExpired" style="color: var(--expired-fg);">0</div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2 class="panel-title" id="formTitle">واجهة إدخال / تعديل شهادة صحية</h2>
-      <form id="certForm" onsubmit="handleSave(event)">
-        <input type="hidden" id="editId" value="" />
-        <input type="hidden" id="editLocalIndex" value="-1" />
-        <div class="form-grid">
+    <section class="panel login-box hidden" id="loginSection">
+      <h2 class="panel-title" id="loginTitle">تسجيل الدخول</h2>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-grid" style="grid-template-columns: 1fr;">
           <div class="field">
-            <label for="empId">رقم الموظف *</label>
-            <input type="text" id="empId" required placeholder="مثال: 1001" />
+            <label for="loginUsername" id="lblUsername">اسم المستخدم</label>
+            <input type="text" id="loginUsername" required autocomplete="username" />
           </div>
           <div class="field">
-            <label for="empName">اسم الموظف *</label>
-            <input type="text" id="empName" required placeholder="الاسم الثلاثي" />
-          </div>
-          <div class="field">
-            <label for="nationalId">رقم الهوية *</label>
-            <input type="text" id="nationalId" required placeholder="رقم الهوية أو الإقامة" />
-          </div>
-          <div class="field">
-            <label for="department">الإدارة (القسم) *</label>
-            <select id="department" required>
-              <option value="">اختر القسم...</option>
-              <option value="مطبخ">مطبخ</option>
-              <option value="نظافة المطبخ">نظافة المطبخ</option>
-              <option value="مقدمو الطعام">مقدمو الطعام</option>
-              <option value="المغسلة">المغسلة</option>
-              <option value="المستودع">المستودع</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="certNumber">رقم الشهادة الصحية *</label>
-            <input type="text" id="certNumber" required placeholder="رقم الشهادة" />
-          </div>
-          <div class="field">
-            <label for="expiryDate">تاريخ انتهاء الصلاحية *</label>
-            <input type="date" id="expiryDate" required onchange="updatePreview()" />
-          </div>
-          <div class="field">
-            <label for="remainingDaysPreview">الأيام المتبقية</label>
-            <input type="text" id="remainingDaysPreview" readonly value="-" />
-          </div>
-          <div class="field">
-            <label for="alertPreview">التنبيه</label>
-            <input type="text" id="alertPreview" readonly value="-" />
-          </div>
-          <div class="field">
-            <label for="note">ملاحظة (للقريب الانتهاء أو المنتهي)</label>
-            <select id="note" disabled>
-              <option value="">-- غير مطلوب (الشهادة سارية) --</option>
-              <option value="تحت الاجراء">تحت الاجراء</option>
-              <option value="فحص طبي">فحص طبي</option>
-              <option value="تدريب">تدريب</option>
-              <option value="اختبار">اختبار</option>
-              <option value="تحت السداد">تحت السداد</option>
-            </select>
+            <label for="loginPassword" id="lblPassword">كلمة المرور</label>
+            <input type="password" id="loginPassword" required autocomplete="current-password" />
           </div>
         </div>
-
+        <div class="error-msg" id="loginError"></div>
         <div class="actions">
-          <button type="submit" class="btn-primary" id="saveBtn">حفظ في قاعدة البيانات</button>
-          <button type="button" class="btn-secondary" onclick="resetForm()">تفريغ الحقول</button>
+          <button type="submit" class="btn-primary" id="loginSubmitBtn" style="width: 100%;">دخول</button>
         </div>
       </form>
     </section>
 
-    <section class="panel">
-      <h2 class="panel-title">قاعدة بيانات الشهادات الصحية</h2>
-      <div class="toolbar">
-        <div class="filters">
-          <input type="text" id="searchInput" placeholder="بحث بالاسم، رقم الموظف، الهوية، أو الشهادة..." oninput="renderTable()" />
-          <select id="filterDept" onchange="renderTable()">
-            <option value="">كل الأقسام</option>
-            <option value="مطبخ">مطبخ</option>
-            <option value="نظافة المطبخ">نظافة المطبخ</option>
-            <option value="مقدمو الطعام">مقدمو الطعام</option>
-            <option value="المغسلة">المغسلة</option>
-            <option value="المستودع">المستودع</option>
-          </select>
-          <select id="filterAlert" onchange="renderTable()">
-            <option value="">كل التنبيهات</option>
-            <option value="منتهي">منتهي</option>
-            <option value="قريب الانتهاء">قريب الانتهاء</option>
-            <option value="ساري">ساري</option>
-          </select>
-        </div>
-      </div>
+    <div id="mainApp" class="hidden">
+      <div class="mode-banner" id="modeBanner">جاري التحقق من الاتصال بقاعدة البيانات...</div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>رقم الموظف</th>
-              <th>اسم الموظف</th>
-              <th>رقم الهوية</th>
-              <th>الإدارة (القسم)</th>
-              <th>رقم الشهادة الصحية</th>
-              <th>تاريخ انتهاء الصلاحية</th>
-              <th>الأيام المتبقية</th>
-              <th>التنبيه</th>
-              <th>ملاحظة</th>
-              <th>إجراءات</th>
-            </tr>
-          </thead>
-          <tbody id="dbBody"></tbody>
-        </table>
-      </div>
-    </section>
+      <section class="stats">
+        <div class="stat-card">
+          <div class="label" id="statTotalLabel">إجمالي السجلات</div>
+          <div class="value" id="statTotal">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label" id="statValidLabel">ساري</div>
+          <div class="value" id="statValid" style="color: var(--valid-fg);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label" id="statSoonLabel">قريب الانتهاء (30 يوم أو أقل)</div>
+          <div class="value" id="statSoon" style="color: var(--soon-fg);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label" id="statExpiredLabel">منتهي</div>
+          <div class="value" id="statExpired" style="color: var(--expired-fg);">0</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title" id="formTitle">واجهة إدخال / تعديل شهادة صحية</h2>
+        <form id="certForm" onsubmit="handleSave(event)">
+          <input type="hidden" id="editId" value="" />
+          <input type="hidden" id="editLocalIndex" value="-1" />
+          <div class="form-grid">
+            <div class="field">
+              <label for="empId" id="lblEmpId">رقم الموظف *</label>
+              <input type="text" id="empId" required />
+            </div>
+            <div class="field">
+              <label for="empName" id="lblEmpName">اسم الموظف *</label>
+              <input type="text" id="empName" required />
+            </div>
+            <div class="field">
+              <label for="nationalId" id="lblNationalId">رقم الهوية *</label>
+              <input type="text" id="nationalId" required />
+            </div>
+            <div class="field">
+              <label for="department" id="lblDepartment">الإدارة (القسم) *</label>
+              <select id="department" required></select>
+            </div>
+            <div class="field">
+              <label for="certNumber" id="lblCertNumber">رقم الشهادة الصحية *</label>
+              <input type="text" id="certNumber" required />
+            </div>
+            <div class="field">
+              <label for="expiryDate" id="lblExpiryDate">تاريخ انتهاء الصلاحية *</label>
+              <input type="date" id="expiryDate" required onchange="updatePreview()" />
+            </div>
+            <div class="field">
+              <label for="remainingDaysPreview" id="lblRemainingDays">الأيام المتبقية</label>
+              <input type="text" id="remainingDaysPreview" readonly value="-" />
+            </div>
+            <div class="field">
+              <label for="alertPreview" id="lblAlert">التنبيه</label>
+              <input type="text" id="alertPreview" readonly value="-" />
+            </div>
+            <div class="field">
+              <label for="note" id="lblNote">ملاحظة (للقريب الانتهاء أو المنتهي)</label>
+              <select id="note" disabled></select>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary" id="saveBtn">حفظ في قاعدة البيانات</button>
+            <button type="button" class="btn-secondary" id="resetBtn" onclick="resetForm()">تفريغ الحقول</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title" id="dbSectionTitle">قاعدة بيانات الشهادات الصحية</h2>
+        <div class="toolbar">
+          <div class="filters">
+            <input type="text" id="searchInput" oninput="renderTable()" />
+            <select id="filterDept" onchange="renderTable()"></select>
+            <select id="filterAlert" onchange="renderTable()"></select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr id="tableHeadRow"></tr>
+            </thead>
+            <tbody id="dbBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = "health_certs_db_v1";
     const SOON_THRESHOLD_DAYS = 30;
+    let currentLang = "ar";
     let useBackendApi = false;
     let cachedRecords = [];
+    let isEditing = false;
+
+    const I18N = {
+      ar: {
+        pageTitle: "برنامج متابعة الشهادات الصحية",
+        appTitle: "برنامج متابعة الشهادات الصحية",
+        appSubtitle: "واجهة إدخال سريعة مع حفظ تلقائي وحساب فوري للأيام المتبقية والتنبيهات",
+        langBtn: "English",
+        exportBtn: "تصدير Excel (CSV)",
+        sampleBtn: "تحميل بيانات تجريبية",
+        logoutBtn: "تسجيل الخروج",
+        userPrefix: "المستخدم: ",
+        loginTitle: "تسجيل الدخول",
+        lblUsername: "اسم المستخدم",
+        lblPassword: "كلمة المرور",
+        loginSubmitBtn: "دخول",
+        statTotalLabel: "إجمالي السجلات",
+        statValidLabel: "ساري",
+        statSoonLabel: "قريب الانتهاء (30 يوم أو أقل)",
+        statExpiredLabel: "منتهي",
+        formAddTitle: "واجهة إدخال / تعديل شهادة صحية",
+        formEditTitle: "تعديل بيانات شهادة صحية",
+        saveAddBtn: "حفظ في قاعدة البيانات",
+        saveEditBtn: "تحديث السجل",
+        resetBtn: "تفريغ الحقول",
+        dbSectionTitle: "قاعدة بيانات الشهادات الصحية",
+        lblEmpId: "رقم الموظف *",
+        lblEmpName: "اسم الموظف *",
+        lblNationalId: "رقم الهوية *",
+        lblDepartment: "الإدارة (القسم) *",
+        lblCertNumber: "رقم الشهادة الصحية *",
+        lblExpiryDate: "تاريخ انتهاء الصلاحية *",
+        lblRemainingDays: "الأيام المتبقية",
+        lblAlert: "التنبيه",
+        lblNote: "ملاحظة (للقريب الانتهاء أو المنتهي)",
+        searchPlaceholder: "بحث بالاسم، رقم الموظف، الهوية، أو الشهادة...",
+        allDepts: "كل الأقسام",
+        selectDept: "اختر القسم...",
+        allAlerts: "كل التنبيهات",
+        expired: "منتهي",
+        soon: "قريب الانتهاء",
+        valid: "ساري",
+        defaultNote: "تحت الاجراء",
+        notRequiredNote: "-- غير مطلوب (الشهادة سارية) --",
+        confirmDelete: "هل أنت متأكد من حذف هذا السجل؟",
+        editBtn: "تعديل",
+        deleteBtn: "حذف",
+        pgBanner: "وضع قاعدة البيانات السحابية المشتركة نشط: يتم حفظ البيانات بشكل دائم.",
+        localBanner: "وضع الحفظ المحلي على المتصفح (localStorage) نشط.",
+        departments: [
+          { value: "مطبخ", label: "مطبخ" },
+          { value: "نظافة المطبخ", label: "نظافة المطبخ" },
+          { value: "مقدمو الطعام", label: "مقدمو الطعام" },
+          { value: "المغسلة", label: "المغسلة" },
+          { value: "المستودع", label: "المستودع" }
+        ],
+        notes: [
+          { value: "تحت الاجراء", label: "تحت الاجراء" },
+          { value: "فحص طبي", label: "فحص طبي" },
+          { value: "تدريب", label: "تدريب" },
+          { value: "اختبار", label: "اختبار" },
+          { value: "تحت السداد", label: "تحت السداد" }
+        ],
+        headers: [
+          "رقم الموظف", "اسم الموظف", "رقم الهوية", "الإدارة (القسم)",
+          "رقم الشهادة الصحية", "تاريخ انتهاء الصلاحية", "الأيام المتبقية",
+          "التنبيه", "ملاحظة", "إجراءات"
+        ]
+      },
+      en: {
+        pageTitle: "Health Certificates Tracker",
+        appTitle: "Health Certificates Tracker",
+        appSubtitle: "Fast data entry with automatic persistence and instant expiry alerts",
+        langBtn: "العربية",
+        exportBtn: "Export Excel (CSV)",
+        sampleBtn: "Load Sample Data",
+        logoutBtn: "Logout",
+        userPrefix: "User: ",
+        loginTitle: "Sign In",
+        lblUsername: "Username",
+        lblPassword: "Password",
+        loginSubmitBtn: "Sign In",
+        statTotalLabel: "Total Records",
+        statValidLabel: "Valid",
+        statSoonLabel: "Expiring Soon (30 days or less)",
+        statExpiredLabel: "Expired",
+        formAddTitle: "Add / Edit Health Certificate",
+        formEditTitle: "Edit Health Certificate",
+        saveAddBtn: "Save to Database",
+        saveEditBtn: "Update Record",
+        resetBtn: "Clear Fields",
+        dbSectionTitle: "Health Certificates Database",
+        lblEmpId: "Employee ID *",
+        lblEmpName: "Employee Name *",
+        lblNationalId: "National / ID Number *",
+        lblDepartment: "Department *",
+        lblCertNumber: "Certificate Number *",
+        lblExpiryDate: "Expiry Date *",
+        lblRemainingDays: "Remaining Days",
+        lblAlert: "Alert",
+        lblNote: "Note (for Expiring Soon or Expired)",
+        searchPlaceholder: "Search by name, employee ID, ID number, or certificate...",
+        allDepts: "All Departments",
+        selectDept: "Select department...",
+        allAlerts: "All Alerts",
+        expired: "Expired",
+        soon: "Expiring Soon",
+        valid: "Valid",
+        defaultNote: "In Progress",
+        notRequiredNote: "-- Not required (Certificate is valid) --",
+        confirmDelete: "Are you sure you want to delete this record?",
+        editBtn: "Edit",
+        deleteBtn: "Delete",
+        pgBanner: "Shared cloud database mode active: data is persisted automatically.",
+        localBanner: "Browser local storage mode (localStorage) active.",
+        departments: [
+          { value: "مطبخ", label: "Kitchen" },
+          { value: "نظافة المطبخ", label: "Kitchen Cleaning" },
+          { value: "مقدمو الطعام", label: "Food Servers" },
+          { value: "المغسلة", label: "Laundry" },
+          { value: "المستودع", label: "Warehouse" }
+        ],
+        notes: [
+          { value: "تحت الاجراء", label: "In Progress" },
+          { value: "فحص طبي", label: "Medical Checkup" },
+          { value: "تدريب", label: "Training" },
+          { value: "اختبار", label: "Exam" },
+          { value: "تحت السداد", label: "Pending Payment" }
+        ],
+        headers: [
+          "Employee ID", "Employee Name", "ID Number", "Department",
+          "Certificate No.", "Expiry Date", "Remaining Days",
+          "Alert", "Note", "Actions"
+        ]
+      }
+    };
+
+    function t() {
+      return I18N[currentLang] || I18N.ar;
+    }
+
+    function deptLabel(val) {
+      const found = I18N.ar.departments.find(d => d.value === val);
+      const idx = found ? I18N.ar.departments.indexOf(found) : -1;
+      return idx >= 0 ? t().departments[idx].label : val;
+    }
+
+    function noteLabel(val) {
+      if (!val) return "";
+      const idx = I18N.ar.notes.findIndex(n => n.value === val);
+      if (idx >= 0) return t().notes[idx].label;
+      if (val === "تحت الاجراء" || val === "In Progress") return t().defaultNote;
+      return val;
+    }
+
+    function applyLanguageUI() {
+      const dict = t();
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+
+      document.getElementById("pageTitle").textContent = dict.pageTitle;
+      document.getElementById("appTitle").textContent = dict.appTitle;
+      document.getElementById("appSubtitle").textContent = dict.appSubtitle;
+      document.getElementById("langBtn").textContent = dict.langBtn;
+      document.getElementById("exportBtn").textContent = dict.exportBtn;
+      document.getElementById("sampleBtn").textContent = dict.sampleBtn;
+      document.getElementById("logoutBtn").textContent = dict.logoutBtn;
+
+      document.getElementById("loginTitle").textContent = dict.loginTitle;
+      document.getElementById("lblUsername").textContent = dict.lblUsername;
+      document.getElementById("lblPassword").textContent = dict.lblPassword;
+      document.getElementById("loginSubmitBtn").textContent = dict.loginSubmitBtn;
+
+      document.getElementById("statTotalLabel").textContent = dict.statTotalLabel;
+      document.getElementById("statValidLabel").textContent = dict.statValidLabel;
+      document.getElementById("statSoonLabel").textContent = dict.statSoonLabel;
+      document.getElementById("statExpiredLabel").textContent = dict.statExpiredLabel;
+
+      document.getElementById("formTitle").textContent = isEditing ? dict.formEditTitle : dict.formAddTitle;
+      document.getElementById("saveBtn").textContent = isEditing ? dict.saveEditBtn : dict.saveAddBtn;
+      document.getElementById("resetBtn").textContent = dict.resetBtn;
+      document.getElementById("dbSectionTitle").textContent = dict.dbSectionTitle;
+
+      document.getElementById("lblEmpId").textContent = dict.lblEmpId;
+      document.getElementById("lblEmpName").textContent = dict.lblEmpName;
+      document.getElementById("lblNationalId").textContent = dict.lblNationalId;
+      document.getElementById("lblDepartment").textContent = dict.lblDepartment;
+      document.getElementById("lblCertNumber").textContent = dict.lblCertNumber;
+      document.getElementById("lblExpiryDate").textContent = dict.lblExpiryDate;
+      document.getElementById("lblRemainingDays").textContent = dict.lblRemainingDays;
+      document.getElementById("lblAlert").textContent = dict.lblAlert;
+      document.getElementById("lblNote").textContent = dict.lblNote;
+      document.getElementById("searchInput").placeholder = dict.searchPlaceholder;
+
+      const deptSelect = document.getElementById("department");
+      const prevDept = deptSelect.value;
+      deptSelect.innerHTML = `<option value="">${dict.selectDept}</option>` +
+        dict.departments.map(d => `<option value="${d.value}">${d.label}</option>`).join("");
+      deptSelect.value = prevDept;
+
+      const filterDept = document.getElementById("filterDept");
+      const prevFilterDept = filterDept.value;
+      filterDept.innerHTML = `<option value="">${dict.allDepts}</option>` +
+        dict.departments.map(d => `<option value="${d.value}">${d.label}</option>`).join("");
+      filterDept.value = prevFilterDept;
+
+      const filterAlert = document.getElementById("filterAlert");
+      const prevFilterAlert = filterAlert.value;
+      filterAlert.innerHTML = `
+        <option value="">${dict.allAlerts}</option>
+        <option value="expired">${dict.expired}</option>
+        <option value="soon">${dict.soon}</option>
+        <option value="valid">${dict.valid}</option>
+      `;
+      filterAlert.value = prevFilterAlert;
+
+      const noteSelect = document.getElementById("note");
+      const prevNote = noteSelect.value;
+      noteSelect.innerHTML = `<option value="">${dict.notRequiredNote}</option>` +
+        dict.notes.map(n => `<option value="${n.value}">${n.label}</option>`).join("");
+      noteSelect.value = prevNote;
+
+      document.getElementById("tableHeadRow").innerHTML =
+        dict.headers.map(h => `<th>${h}</th>`).join("");
+
+      if (useBackendApi) {
+        document.getElementById("modeBanner").textContent = dict.pgBanner;
+      } else if (!document.getElementById("mainApp").classList.contains("hidden")) {
+        document.getElementById("modeBanner").textContent = dict.localBanner;
+      }
+
+      updatePreview();
+      renderTable();
+    }
+
+    async function toggleLang() {
+      currentLang = currentLang === "ar" ? "en" : "ar";
+      try {
+        await fetch("/api/lang", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lang: currentLang })
+        });
+      } catch {}
+
+      if (useBackendApi && !document.getElementById("mainApp").classList.contains("hidden")) {
+        await fetchRecords();
+      }
+      applyLanguageUI();
+    }
+
+    function showLogin(username = "") {
+      document.getElementById("loginSection").classList.remove("hidden");
+      document.getElementById("mainApp").classList.add("hidden");
+      document.getElementById("exportBtn").classList.add("hidden");
+      document.getElementById("sampleBtn").classList.add("hidden");
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("userBadge").classList.add("hidden");
+      if (username) document.getElementById("loginUsername").value = username;
+      applyLanguageUI();
+    }
+
+    function showMainApp(username = "") {
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("mainApp").classList.remove("hidden");
+      document.getElementById("exportBtn").classList.remove("hidden");
+      document.getElementById("sampleBtn").classList.remove("hidden");
+      if (useBackendApi) {
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        const badge = document.getElementById("userBadge");
+        badge.textContent = `${t().userPrefix}${username}`;
+        badge.classList.remove("hidden");
+      }
+      applyLanguageUI();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      errEl.style.display = "none";
+
+      const username = document.getElementById("loginUsername").value.trim();
+      const password = document.getElementById("loginPassword").value;
+
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || "Login failed";
+        errEl.style.display = "block";
+        return;
+      }
+      currentLang = data.lang || currentLang;
+      useBackendApi = true;
+      showMainApp(data.username);
+      await fetchRecords();
+    }
+
+    async function handleLogout() {
+      await fetch("/api/logout", { method: "POST" });
+      cachedRecords = [];
+      showLogin();
+    }
 
     function getLocalRecords() {
       try {
@@ -361,20 +683,21 @@
     }
 
     function calcStatus(expiryDateStr) {
-      if (!expiryDateStr) return { days: "-", alert: "-", noteRequired: false };
+      if (!expiryDateStr) return { days: "-", alert: "-", alertCode: "unknown", noteRequired: false };
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const [y, m, d] = expiryDateStr.split("-").map(Number);
       const exp = new Date(y, m - 1, d);
       exp.setHours(0, 0, 0, 0);
       const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      const dict = t();
 
       if (diffDays <= 0) {
-        return { days: diffDays, alert: "منتهي", noteRequired: true };
+        return { days: diffDays, alert: dict.expired, alertCode: "expired", noteRequired: true };
       } else if (diffDays <= SOON_THRESHOLD_DAYS) {
-        return { days: diffDays, alert: "قريب الانتهاء", noteRequired: true };
+        return { days: diffDays, alert: dict.soon, alertCode: "soon", noteRequired: true };
       } else {
-        return { days: diffDays, alert: "ساري", noteRequired: false };
+        return { days: diffDays, alert: dict.valid, alertCode: "valid", noteRequired: false };
       }
     }
 
@@ -394,19 +717,42 @@
       }
     }
 
-    async function fetchRecords() {
+    async function bootstrap() {
       try {
-        const res = await fetch("/api/records", { cache: "no-store" });
-        if (!res.ok) throw new Error("API unavailable");
+        const res = await fetch("/api/auth/status", { cache: "no-store" });
+        if (!res.ok) throw new Error("No backend");
+        const status = await res.json();
         useBackendApi = true;
-        cachedRecords = await res.json();
-        document.getElementById("modeBanner").textContent =
-          "وضع قاعدة البيانات المشتركة (SQLite) نشط: يتم حفظ البيانات ومشاركتها عبر الخادم.";
+        currentLang = status.lang || "ar";
+        if (status.authenticated) {
+          showMainApp(status.username);
+          await fetchRecords();
+        } else {
+          showLogin();
+        }
       } catch {
         useBackendApi = false;
         cachedRecords = getLocalRecords();
-        document.getElementById("modeBanner").textContent =
-          "وضع الحفظ المحلي على المتصفح (localStorage) نشط. لتفعيل قاعدة بيانات مشتركة لعدة مستخدمين شغّل ملف app.py.";
+        showMainApp();
+        renderTable();
+      }
+    }
+
+    async function fetchRecords() {
+      try {
+        const res = await fetch("/api/records", { cache: "no-store" });
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        if (!res.ok) throw new Error("API unavailable");
+        useBackendApi = true;
+        cachedRecords = await res.json();
+        document.getElementById("modeBanner").textContent = t().pgBanner;
+      } catch {
+        useBackendApi = false;
+        cachedRecords = getLocalRecords();
+        document.getElementById("modeBanner").textContent = t().localBanner;
       }
       renderTable();
     }
@@ -433,11 +779,12 @@
       if (useBackendApi) {
         const url = editId ? `/api/records/${editId}` : "/api/records";
         const method = editId ? "PUT" : "POST";
-        await fetch(url, {
+        const res = await fetch(url, {
           method,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(record)
         });
+        if (res.status === 401) return showLogin();
         resetForm();
         await fetchRecords();
       } else {
@@ -458,6 +805,7 @@
       const r = cachedRecords[idx];
       if (!r) return;
 
+      isEditing = true;
       document.getElementById("editId").value = r.id ?? "";
       document.getElementById("editLocalIndex").value = idx;
       document.getElementById("empId").value = r.empId;
@@ -469,20 +817,22 @@
       updatePreview();
       if (r.note) {
         document.getElementById("note").disabled = false;
-        document.getElementById("note").value = r.note;
+        const matched = I18N.ar.notes.find(n => n.label === r.note || n.value === r.note);
+        document.getElementById("note").value = matched ? matched.value : r.note;
       }
-      document.getElementById("formTitle").textContent = "تعديل بيانات شهادة صحية";
-      document.getElementById("saveBtn").textContent = "تحديث السجل";
+      document.getElementById("formTitle").textContent = t().formEditTitle;
+      document.getElementById("saveBtn").textContent = t().saveEditBtn;
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     async function deleteRecord(idx) {
       const r = cachedRecords[idx];
       if (!r) return;
-      if (!confirm("هل أنت متأكد من حذف هذا السجل؟")) return;
+      if (!confirm(t().confirmDelete)) return;
 
       if (useBackendApi && r.id != null) {
-        await fetch(`/api/records/${r.id}`, { method: "DELETE" });
+        const res = await fetch(`/api/records/${r.id}`, { method: "DELETE" });
+        if (res.status === 401) return showLogin();
         await fetchRecords();
       } else {
         const records = getLocalRecords();
@@ -494,14 +844,15 @@
     }
 
     function resetForm() {
+      isEditing = false;
       document.getElementById("certForm").reset();
       document.getElementById("editId").value = "";
       document.getElementById("editLocalIndex").value = "-1";
       document.getElementById("remainingDaysPreview").value = "-";
       document.getElementById("alertPreview").value = "-";
       document.getElementById("note").disabled = true;
-      document.getElementById("formTitle").textContent = "واجهة إدخال / تعديل شهادة صحية";
-      document.getElementById("saveBtn").textContent = "حفظ في قاعدة البيانات";
+      document.getElementById("formTitle").textContent = t().formAddTitle;
+      document.getElementById("saveBtn").textContent = t().saveAddBtn;
     }
 
     function renderTable() {
@@ -509,6 +860,7 @@
       const search = document.getElementById("searchInput").value.trim().toLowerCase();
       const deptFilter = document.getElementById("filterDept").value;
       const alertFilter = document.getElementById("filterAlert").value;
+      const dict = t();
 
       let total = records.length, valid = 0, soon = 0, expired = 0;
       const tbody = document.getElementById("dbBody");
@@ -516,40 +868,44 @@
 
       records.forEach((r, idx) => {
         const st = calcStatus(r.expiryDate);
-        if (st.alert === "ساري") valid++;
-        else if (st.alert === "قريب الانتهاء") soon++;
-        else if (st.alert === "منتهي") expired++;
+        const code = r.alertCode || st.alertCode;
+        if (code === "valid") valid++;
+        else if (code === "soon") soon++;
+        else if (code === "expired") expired++;
 
         const matchesSearch =
           !search ||
-          r.empId.toLowerCase().includes(search) ||
-          r.empName.toLowerCase().includes(search) ||
-          r.nationalId.toLowerCase().includes(search) ||
-          r.certNumber.toLowerCase().includes(search);
+          String(r.empId).toLowerCase().includes(search) ||
+          String(r.empName).toLowerCase().includes(search) ||
+          String(r.nationalId).toLowerCase().includes(search) ||
+          String(r.certNumber).toLowerCase().includes(search);
 
         const matchesDept = !deptFilter || r.department === deptFilter;
-        const matchesAlert = !alertFilter || st.alert === alertFilter;
+        const matchesAlert = !alertFilter || code === alertFilter;
 
         if (!matchesSearch || !matchesDept || !matchesAlert) return;
 
         let badgeClass = "badge-valid";
-        if (st.alert === "منتهي") badgeClass = "badge-expired";
-        else if (st.alert === "قريب الانتهاء") badgeClass = "badge-soon";
+        if (code === "expired") badgeClass = "badge-expired";
+        else if (code === "soon") badgeClass = "badge-soon";
+
+        const alertText = r.alert || st.alert;
+        const displayedNote = st.noteRequired ? (noteLabel(r.note) || dict.defaultNote) : "-";
 
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td>${r.empId}</td>
           <td>${r.empName}</td>
           <td>${r.nationalId}</td>
-          <td>${r.department}</td>
+          <td>${deptLabel(r.department)}</td>
           <td>${r.certNumber}</td>
           <td>${r.expiryDate}</td>
           <td>${st.days}</td>
-          <td><span class="badge ${badgeClass}">${st.alert}</span></td>
-          <td>${st.noteRequired ? (r.note || "تحت الاجراء") : "-"}</td>
+          <td><span class="badge ${badgeClass}">${alertText}</span></td>
+          <td>${displayedNote}</td>
           <td>
-            <button class="btn-edit" onclick="editRecord(${idx})">تعديل</button>
-            <button class="btn-danger" onclick="deleteRecord(${idx})">حذف</button>
+            <button class="btn-edit" onclick="editRecord(${idx})">${dict.editBtn}</button>
+            <button class="btn-danger" onclick="deleteRecord(${idx})">${dict.deleteBtn}</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -563,16 +919,14 @@
 
     function exportCSV() {
       const records = cachedRecords;
-      const headers = [
-        "رقم الموظف", "اسم الموظف", "رقم الهوية", "الإدارة (القسم)",
-        "رقم الشهادة الصحية", "تاريخ انتهاء الصلاحية", "الأيام المتبقية", "التنبيه", "ملاحظة"
-      ];
+      const dict = t();
+      const headers = dict.headers.slice(0, -1);
       const rows = records.map(r => {
         const st = calcStatus(r.expiryDate);
         return [
-          r.empId, r.empName, r.nationalId, r.department,
-          r.certNumber, r.expiryDate, st.days, st.alert,
-          st.noteRequired ? (r.note || "تحت الاجراء") : ""
+          r.empId, r.empName, r.nationalId, deptLabel(r.department),
+          r.certNumber, r.expiryDate, st.days, r.alert || st.alert,
+          st.noteRequired ? (noteLabel(r.note) || dict.defaultNote) : ""
         ];
       });
       const csvContent = "\uFEFF" + [headers, ...rows]
@@ -605,11 +959,12 @@
 
       if (useBackendApi) {
         for (const s of samples) {
-          await fetch("/api/records", {
+          const res = await fetch("/api/records", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(s)
           });
+          if (res.status === 401) return showLogin();
         }
         await fetchRecords();
       } else {
@@ -619,7 +974,7 @@
       }
     }
 
-    fetchRecords();
+    bootstrap();
   </script>
 </body>
 </html>
