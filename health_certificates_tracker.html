@@ -237,7 +237,6 @@
         <span class="user-badge hidden" id="userBadge"></span>
         <button class="btn-lang" id="langBtn" onclick="toggleLang()">English</button>
         <button class="btn-export hidden" id="exportBtn" onclick="exportCSV()">تصدير Excel (CSV)</button>
-        <button class="btn-secondary hidden" id="sampleBtn" onclick="loadSampleIfEmpty()">تحميل بيانات تجريبية</button>
         <button class="btn-logout hidden" id="logoutBtn" onclick="handleLogout()">تسجيل الخروج</button>
       </div>
     </header>
@@ -372,7 +371,6 @@
         appSubtitle: "واجهة إدخال سريعة مع حفظ تلقائي وحساب فوري للأيام المتبقية والتنبيهات",
         langBtn: "English",
         exportBtn: "تصدير Excel (CSV)",
-        sampleBtn: "تحميل بيانات تجريبية",
         logoutBtn: "تسجيل الخروج",
         userPrefix: "المستخدم: ",
         loginTitle: "تسجيل الدخول",
@@ -438,7 +436,6 @@
         appSubtitle: "Fast data entry with automatic persistence and instant expiry alerts",
         langBtn: "العربية",
         exportBtn: "Export Excel (CSV)",
-        sampleBtn: "Load Sample Data",
         logoutBtn: "Logout",
         userPrefix: "User: ",
         loginTitle: "Sign In",
@@ -528,7 +525,6 @@
       document.getElementById("appSubtitle").textContent = dict.appSubtitle;
       document.getElementById("langBtn").textContent = dict.langBtn;
       document.getElementById("exportBtn").textContent = dict.exportBtn;
-      document.getElementById("sampleBtn").textContent = dict.sampleBtn;
       document.getElementById("logoutBtn").textContent = dict.logoutBtn;
 
       document.getElementById("loginTitle").textContent = dict.loginTitle;
@@ -618,7 +614,6 @@
       document.getElementById("loginSection").classList.remove("hidden");
       document.getElementById("mainApp").classList.add("hidden");
       document.getElementById("exportBtn").classList.add("hidden");
-      document.getElementById("sampleBtn").classList.add("hidden");
       document.getElementById("logoutBtn").classList.add("hidden");
       document.getElementById("userBadge").classList.add("hidden");
       if (username) document.getElementById("loginUsername").value = username;
@@ -629,7 +624,6 @@
       document.getElementById("loginSection").classList.add("hidden");
       document.getElementById("mainApp").classList.remove("hidden");
       document.getElementById("exportBtn").classList.remove("hidden");
-      document.getElementById("sampleBtn").classList.remove("hidden");
       if (useBackendApi) {
         document.getElementById("logoutBtn").classList.remove("hidden");
         const badge = document.getElementById("userBadge");
@@ -940,38 +934,6 @@
       a.download = "health_certificates_database.csv";
       a.click();
       URL.revokeObjectURL(url);
-    }
-
-    async function loadSampleIfEmpty() {
-      const today = new Date();
-      const fmt = (offsetDays) => {
-        const d = new Date(today);
-        d.setDate(d.getDate() + offsetDays);
-        return d.toISOString().split("T")[0];
-      };
-      const samples = [
-        { empId: "1001", empName: "أحمد محمد العتيبي", nationalId: "1045892341", department: "مطبخ", certNumber: "HC-9001", expiryDate: fmt(-5), note: "تحت الاجراء" },
-        { empId: "1002", empName: "خالد سعد القحطاني", nationalId: "1087341290", department: "مقدمو الطعام", certNumber: "HC-9002", expiryDate: fmt(14), note: "فحص طبي" },
-        { empId: "1003", empName: "سارة عبدالله الشمري", nationalId: "1092837465", department: "نظافة المطبخ", certNumber: "HC-9003", expiryDate: fmt(120), note: "" },
-        { empId: "1004", empName: "عمر فاروق المصري", nationalId: "2345678912", department: "المستودع", certNumber: "HC-9004", expiryDate: fmt(22), note: "تدريب" },
-        { empId: "1005", empName: "طارق حسن الزهراني", nationalId: "1034982716", department: "المغسلة", certNumber: "HC-9005", expiryDate: fmt(-2), note: "تحت السداد" }
-      ];
-
-      if (useBackendApi) {
-        for (const s of samples) {
-          const res = await fetch("/api/records", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(s)
-          });
-          if (res.status === 401) return showLogin();
-        }
-        await fetchRecords();
-      } else {
-        saveLocalRecords(samples);
-        cachedRecords = samples;
-        renderTable();
-      }
     }
 
     bootstrap();
